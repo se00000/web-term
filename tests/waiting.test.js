@@ -32,7 +32,7 @@ test('내 앞 대기 팀 수가 정확히 계산된다', async t => {
   assert.equal((await f.request('/api/me/waiting', { token: c.token })).data.waiting.aheadCount, 1);
 });
 
-// ───────── 선착순 · 중복 ─────────
+// ───────── 선착순 / 중복 ─────────
 
 test('선착순: 20명이 동시에 등록해도 순번 1~20이 빠짐없이, 겹치지 않게 발급된다', async t => {
   const f = await fixture(t);
@@ -83,7 +83,7 @@ test('DB 최종 방어선: 서버 검사를 우회해 활성 웨이팅을 두 �
      VALUES (2, ?, '2026-12-01', 1, 2, 'WAITING', 'x')`).run(c.id), /UNIQUE/);
 });
 
-// ───────── 입력 · 상태 오류 ─────────
+// ───────── 입력 / 상태 오류 ─────────
 
 test('잘못된 인원(0명, 매장 최대 초과, 문자열)은 400', async t => {
   const f = await fixture(t);
@@ -103,7 +103,7 @@ test('접수 마감한 매장에는 등록할 수 없다', async t => {
   assert.equal(r.data.code, 'NOT_ACCEPTING');
 });
 
-test('종료된(입장 완료) 웨이팅은 취소·호출할 수 없다', async t => {
+test('종료된(입장 완료) 웨이팅은 취소도 호출도 할 수 없다', async t => {
   const f = await fixture(t);
   const c = await f.customer('done');
   const w = (await f.register(c.token)).data;
@@ -114,7 +114,7 @@ test('종료된(입장 완료) 웨이팅은 취소·호출할 수 없다', async
   assert.equal(f.row(w.id).status, 'SEATED');
 });
 
-test('호출되지 않은 웨이팅은 입장·노쇼 처리할 수 없다', async t => {
+test('호출되지 않은 웨이팅은 입장도 노쇼 처리도 할 수 없다', async t => {
   const f = await fixture(t);
   const c = await f.customer('notcalled');
   const w = (await f.register(c.token)).data;
@@ -160,7 +160,7 @@ test('권한: 사장님 계정은 손님용 웨이팅 등록을 할 수 없다',
   assert.equal((await f.register(f.ownerA)).status, 403);
 });
 
-// ───────── 노쇼 · 트랜잭션 ─────────
+// ───────── 노쇼 / 트랜잭션 ─────────
 
 test('노쇼: 호출 후 10분이 안 됐으면 거절, 지나면 처리되고 다음 순번이 자동 호출된다', async t => {
   const f = await fixture(t);

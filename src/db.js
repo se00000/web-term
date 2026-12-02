@@ -10,7 +10,7 @@ export const WAITING_STATUSES = ['WAITING', 'CALLED', 'SEATED', 'CANCELLED', 'NO
 export const ACTIVE_STATUSES = ['WAITING', 'CALLED'];
 const statusCheck = `IN (${WAITING_STATUSES.map(s => `'${s}'`).join(',')})`;
 
-// 지역·음식 종류 컬럼. 이 컬럼이 생기기 전에 만든 DB에는 openDb가 ALTER TABLE로 추가합니다.
+// 지역, 음식 종류 컬럼. 이 컬럼이 생기기 전에 만든 DB에는 openDb가 ALTER TABLE로 추가합니다.
 const STORE_EXTRA_COLUMNS = [
   ['sido', `TEXT NOT NULL DEFAULT '전북' CHECK (sido ${sqlIn(SIDOS)})`],
   ['district', `TEXT NOT NULL DEFAULT ''`],
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS waitings (
   created_at   TEXT NOT NULL,
   called_at    TEXT,
   finished_at  TEXT,
-  -- 같은 매장·같은 날 순번은 겹칠 수 없습니다.
+  -- 같은 매장, 같은 날 순번은 겹칠 수 없습니다.
   UNIQUE (store_id, service_date, ticket_no)
 );
 

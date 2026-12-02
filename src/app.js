@@ -58,7 +58,7 @@ export function createApp({ db, secret, now = () => new Date() }) {
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
   // ---- 인증 ----
-  // 손님용(/api/auth/customer/...)과 사장님용(/api/auth/owner/...) 가입·로그인을 경로로 나눕니다.
+  // 손님용(/api/auth/customer/...)과 사장님용(/api/auth/owner/...) 가입, 로그인을 경로로 나눕니다.
   // 계정 종류는 요청 본문으로 받지 않으므로, 본문에 role을 넣어 다른 종류로 가입할 수 없습니다.
   const ACCOUNT_TYPES = { customer: 'CUSTOMER', owner: 'OWNER' };
   for (const [type, role] of Object.entries(ACCOUNT_TYPES)) {
@@ -91,7 +91,7 @@ export function createApp({ db, secret, now = () => new Date() }) {
     if (extra.length) throw badInput(`지원하지 않는 검색 조건입니다: ${extra.join(', ')}`);
     res.json(stores.listPublic({
       sido: optionalQuery(req.query.sido, v => oneOf(v, '지역', SIDOS)),
-      district: optionalQuery(req.query.district, v => text(v, '구·군', 1, 20)),
+      district: optionalQuery(req.query.district, v => text(v, '구/군', 1, 20)),
       category: optionalQuery(req.query.category, v => oneOf(v, '음식 종류', CATEGORIES)),
       q: optionalQuery(req.query.q, v => text(v, '검색어', 1, 40)),
     }));
@@ -123,8 +123,8 @@ export function createApp({ db, secret, now = () => new Date() }) {
     res.status(201).json(stores.create(req.user, {
       name: text(b.name, '매장 이름', 1, 40),
       address: text(b.address, '주소', 1, 100),
-      sido: oneOf(b.sido, '지역(시·도)', SIDOS),
-      district: text(b.district, '구·군', 1, 20),
+      sido: oneOf(b.sido, '지역(시/도)', SIDOS),
+      district: text(b.district, '구/군', 1, 20),
       category: oneOf(b.category, '음식 종류', CATEGORIES),
       maxParty: int(b.maxParty, '최대 인원', 1, 20),
     }));
@@ -134,8 +134,8 @@ export function createApp({ db, secret, now = () => new Date() }) {
     const patch = {};
     if ('name' in b) patch.name = text(b.name, '매장 이름', 1, 40);
     if ('address' in b) patch.address = text(b.address, '주소', 1, 100);
-    if ('sido' in b) patch.sido = oneOf(b.sido, '지역(시·도)', SIDOS);
-    if ('district' in b) patch.district = text(b.district, '구·군', 1, 20);
+    if ('sido' in b) patch.sido = oneOf(b.sido, '지역(시/도)', SIDOS);
+    if ('district' in b) patch.district = text(b.district, '구/군', 1, 20);
     if ('category' in b) patch.category = oneOf(b.category, '음식 종류', CATEGORIES);
     if ('maxParty' in b) patch.maxParty = int(b.maxParty, '최대 인원', 1, 20);
     if ('isAccepting' in b) {

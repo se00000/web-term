@@ -101,7 +101,7 @@ export default function StoreListPage() {
           <section className="section">
             <div className="section-head">
               <h2 className="section-title">전체 매장</h2>
-              <span className="section-note">접수 중 · 대기 짧은 순</span>
+              <span className="section-note">접수 중 | 대기 짧은 순</span>
             </div>
             <StoreCards stores={stores} loading={loading} error={error} emptyText="등록된 매장이 없습니다." />
           </section>

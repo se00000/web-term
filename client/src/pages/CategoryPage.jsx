@@ -44,8 +44,8 @@ export default function CategoryPage() {
             ))}
           </div>
           <div className="section-head">
-            <h2 className="section-title">{category}{sido && ` · ${sido}`} <span className="muted">{stores ? stores.length : ''}</span></h2>
-            <span className="section-note">접수 중 · 대기 짧은 순</span>
+            <h2 className="section-title">{category}{sido && ` | ${sido}`} <span className="muted">{stores ? stores.length : ''}</span></h2>
+            <span className="section-note">접수 중 | 대기 짧은 순</span>
           </div>
           <StoreCards stores={stores} loading={loading} error={error}
             emptyText={sido ? `${sido}에는 아직 ${category} 매장이 없어요.` : `아직 ${category} 매장이 없어요.`} />

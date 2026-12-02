@@ -89,7 +89,7 @@ function StoreDashboard({ store, onStoreChanged }) {
         <div className="row-between">
           <div>
             <h2>{store.name}</h2>
-            <p className="muted small">{store.category} · {store.sido} {store.district} · {store.address} · 최대 {store.maxParty}명</p>
+            <p className="muted small">{store.category} | {store.sido} {store.district} | {store.address} | 최대 {store.maxParty}명</p>
           </div>
           <span className={store.isAccepting ? 'badge ok' : 'badge off'}>{store.isAccepting ? '접수 중' : '접수 마감'}</span>
         </div>
@@ -105,7 +105,7 @@ function StoreDashboard({ store, onStoreChanged }) {
       {message && <div className={message.type === 'ok' ? 'alert ok' : 'alert'}>{message.text}</div>}
       {error && <p className="error">{error.message}</p>}
 
-      {/* PC: 왼쪽 대기열, 오른쪽 오늘 현황·처리 완료 / 모바일: 위아래로 */}
+      {/* PC: 왼쪽 대기열, 오른쪽 오늘 현황, 처리 완료 / 모바일: 위아래로 */}
       <div className="owner-columns">
       <div className="card queue-card">
         <h2>대기 중 <span className="muted">({active.length}팀)</span></h2>
@@ -118,10 +118,10 @@ function StoreDashboard({ store, onStoreChanged }) {
               <li key={w.id} className={`queue-item status-${w.status.toLowerCase()}`}>
                 <div className="queue-no">{w.ticketNo}</div>
                 <div className="queue-info">
-                  <strong>{w.customerName}</strong> · {w.partySize}명
+                  <strong>{w.customerName}</strong> | {w.partySize}명
                   <p className="muted small">
-                    {STATUS_LABEL[w.status]} · 등록 {formatTime(w.createdAt)}
-                    {w.calledAt && <> · 호출 {formatTime(w.calledAt)} ({Math.floor(elapsed)}분 경과)</>}
+                    {STATUS_LABEL[w.status]} | 등록 {formatTime(w.createdAt)}
+                    {w.calledAt && <> | 호출 {formatTime(w.calledAt)} ({Math.floor(elapsed)}분 경과)</>}
                   </p>
                 </div>
                 <div className="queue-actions">
@@ -161,7 +161,7 @@ function StoreDashboard({ store, onStoreChanged }) {
             {done.map(w => (
               <li key={w.id} className={`queue-item status-${w.status.toLowerCase()}`}>
                 <div className="queue-no">{w.ticketNo}</div>
-                <div className="queue-info">{w.customerName} · {w.partySize}명</div>
+                <div className="queue-info">{w.customerName} | {w.partySize}명</div>
                 <span className="badge">{STATUS_LABEL[w.status]} {formatTime(w.finishedAt)}</span>
               </li>
             ))}
@@ -219,13 +219,13 @@ function StoreForm({ store, onSaved }) {
         </select>
       </label>
       <div className="form-row">
-        <label>시·도
+        <label>시/도
           <select value={form.sido} onChange={set('sido')} required>
             <option value="" disabled>선택</option>
             {catalog?.sidos.map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
           </select>
         </label>
-        <label>구·군<input value={form.district} onChange={set('district')} maxLength={20} placeholder="예: 덕진구" required /></label>
+        <label>구/군<input value={form.district} onChange={set('district')} maxLength={20} placeholder="예: 덕진구" required /></label>
       </div>
       <label>상세 주소<input value={form.address} onChange={set('address')} maxLength={100} required /></label>
       <label>최대 인원 (1~20)<input type="number" min={1} max={20} value={form.maxParty} onChange={set('maxParty')} required /></label>

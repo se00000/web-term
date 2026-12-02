@@ -11,7 +11,7 @@ test('매장 목록은 로그인 없이 조회되고 대기 팀 수가 보인다
   assert.equal(r.data.find(s => s.id === 1).waitingCount, 1);
 });
 
-test('사장님은 매장을 등록·수정하고, 다른 사장님의 매장은 수정할 수 없다', async t => {
+test('사장님은 매장을 등록, 수정하고, 다른 사장님의 매장은 수정할 수 없다', async t => {
   const f = await fixture(t);
   const created = await f.request('/api/owner/stores', { token: f.ownerA, method: 'POST', body: { name: '새 매장', address: '주소', sido: '전북', district: '덕진구', category: '한식', maxParty: 3 } });
   assert.equal(created.status, 201);

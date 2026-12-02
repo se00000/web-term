@@ -2,7 +2,7 @@
 //
 // 기존 waiting.test.js의 "20명 동시 등록"은 서버가 한 프로세스라 요청이 사실상 하나씩 처리됩니다.
 // 여기서는 프로세스를 여러 개 띄워 요청이 실제로 겹치게 만들고,
-// 선착순 순번·1인 1웨이팅·상태 조건이 DB 수준에서 지켜지는지 확인합니다.
+// 선착순 순번, 1인 1웨이팅, 상태 조건이 DB 수준에서 지켜지는지 확인합니다.
 //
 // 보호 장치: BEGIN IMMEDIATE(쓰기 잠금을 먼저 잡고 검사→저장), busy_timeout(잠금 대기),
 //            UNIQUE(store, date, ticket_no)와 부분 유니크 인덱스(1인 1웨이팅, 최종 방어선).
@@ -136,7 +136,7 @@ test('동시성(프로세스 4개): 사장님 호출과 손님 인원 변경이 
       assert.equal(row.party_size, 5);
       assert.equal(s.count('SELECT COUNT(*) AS n FROM waiting_edits'), 1);
     } else {
-      // 호출이 먼저 끝난 경우: 변경은 거절되고 인원·이력 모두 그대로
+      // 호출이 먼저 끝난 경우: 변경은 거절되고 인원, 이력 모두 그대로
       outcomes.callFirst++;
       assert.equal(change.status, 409, JSON.stringify(change));
       assert.equal(row.party_size, 2);

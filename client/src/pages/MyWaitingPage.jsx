@@ -74,7 +74,7 @@ export default function MyWaitingPage() {
             {w.status === 'CALLED' && (
               <p className="ahead called">
                 <b>지금 매장으로 와주세요!</b><br />
-                <span>{formatTime(w.calledAt)} 호출 · 10분 안에 입장하지 않으면 노쇼 처리될 수 있어요</span>
+                <span>{formatTime(w.calledAt)} 호출 | 10분 안에 입장하지 않으면 노쇼 처리될 수 있어요</span>
               </p>
             )}
             {w.status === 'SEATED' && <p className="ahead">입장 완료! 맛있게 드세요 😋</p>}
@@ -152,7 +152,7 @@ function PartySizeEditor({ waiting, onDone, onCancel }) {
 
   return (
     <div className="party-editor">
-      <p className="party-editor-title">인원 변경 <span>최대 {max}명 · 순번은 그대로 유지돼요</span></p>
+      <p className="party-editor-title">인원 변경 <span>최대 {max}명 | 순번은 그대로 유지돼요</span></p>
       <div className="party-editor-row">
         <div className="stepper" role="group" aria-label="인원">
           <button type="button" onClick={() => setSize(Math.max(1, size - 1))} disabled={size <= 1 || busy} aria-label="인원 줄이기">−</button>

@@ -10,7 +10,7 @@ export const PASSWORD = 'test-password-1';
 /**
  * 테스트마다 새 임시 DB와 서버를 띄웁니다.
  * 시계(clock)는 고정값에서 시작하고 advance(분)로 앞당길 수 있습니다.
- * 준비 데이터: 사장님 2명(ownerA·ownerB), 매장 2개(A·B 소유), 손님은 customer(name)으로 가입.
+ * 준비 데이터: 사장님 2명(ownerA, ownerB), 매장 2개(A, B 소유), 손님은 customer(name)으로 가입.
  */
 export async function fixture(t, { start = '2026-12-01T03:00:00Z' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'waiting-test-'));
@@ -35,7 +35,7 @@ export async function fixture(t, { start = '2026-12-01T03:00:00Z' } = {}) {
     return { status: r.status, data: await r.json() };
   }
 
-  /** type: 'customer' | 'owner' — 계정 종류별 가입·로그인 경로 */
+  /** type: 'customer' | 'owner' — 계정 종류별 가입, 로그인 경로 */
   const signup = (type, email, name) =>
     request(`/api/auth/${type}/signup`, { method: 'POST', body: { email, password: PASSWORD, name } });
   const login = (type, email, password = PASSWORD) =>

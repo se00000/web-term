@@ -2,7 +2,7 @@
    줄서기 — 맛집 웨이팅 앱 스타일
    - 흰 바탕 + 회색 구분 띠, 사진 자리에는 음식 종류별 커버 아트
    - 손님 화면은 휴대폰 앱처럼 좁은 단(640px), 사장님 화면은 넓은 단
-   - 색·간격은 아래 토큰만 사용, 다크 모드는 시스템 설정을 따름
+   - 색, 간격은 아래 토큰만 사용, 다크 모드는 시스템 설정을 따름
    ========================================================================== */
 
 :root {
@@ -157,7 +157,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .empty span { display: block; font-size: 2.6rem; margin-bottom: 0.5rem; }
 .empty p { font-weight: 600; margin-bottom: 1rem; }
 
-/* ---------- 버튼 · 입력 ---------- */
+/* ---------- 버튼 / 입력 ---------- */
 button, .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
   height: 42px; padding: 0 1rem; border: 0; border-radius: var(--radius-sm);
@@ -439,7 +439,7 @@ select {
 .refresh-note { font-size: 0.78rem; color: var(--muted); }
 .page:has(.ticket) { background: none; }
 
-/* ---------- 로그인 · 가입 ---------- */
+/* ---------- 로그인 / 가입 ---------- */
 .auth { max-width: 400px; margin: 0 auto; padding: 1.75rem 0 2rem; }
 .auth h1 { font-size: 1.55rem; font-weight: 800; margin-top: 1.75rem; }
 .auth-lead { color: var(--text-2); margin: 0.4rem 0 1.75rem; }
@@ -646,7 +646,7 @@ select {
   .guide li { font-size: 0.98rem; }
   .ticket-no { font-size: 6.5rem; }
 
-  /* 로그인·가입: 왼쪽 소개 + 오른쪽 폼 */
+  /* 로그인, 가입: 왼쪽 소개 + 오른쪽 폼 */
   .auth-layout {
     display: grid; grid-template-columns: 1fr 1fr; margin: 2.5rem 0 0; min-height: 560px;
     border: 1px solid var(--line-strong); border-radius: 28px; overflow: hidden;

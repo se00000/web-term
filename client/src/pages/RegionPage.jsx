@@ -4,8 +4,8 @@ import { usePolling } from '../hooks.js';
 import StoreCards from '../components/StoreCards.jsx';
 
 /**
- * 지역으로 찾기: 왼쪽 시·도 목록 + 오른쪽 구·군 목록(2단 선택) → 매장 목록
- * 선택 상태는 주소(?sido=&district=)에 남겨서 새로고침·뒤로 가기에도 유지됩니다.
+ * 지역으로 찾기: 왼쪽 시/도 목록 + 오른쪽 구/군 목록(2단 선택) → 매장 목록
+ * 선택 상태는 주소(?sido=&district=)에 남겨서 새로고침, 뒤로 가기에도 유지됩니다.
  */
 export default function RegionPage() {
   const [params, setParams] = useSearchParams();
@@ -31,7 +31,7 @@ export default function RegionPage() {
 
       <div className="region-layout">
       <div className="region-picker">
-        <ul className="region-col sidos" aria-label="시·도">
+        <ul className="region-col sidos" aria-label="시/도">
           {catalog?.sidos.map(s => (
             <li key={s.name}>
               <button type="button"
@@ -43,8 +43,8 @@ export default function RegionPage() {
             </li>
           ))}
         </ul>
-        <ul className="region-col districts" aria-label="구·군">
-          {!sido && <li className="region-hint">왼쪽에서 시·도를 골라주세요</li>}
+        <ul className="region-col districts" aria-label="구/군">
+          {!sido && <li className="region-hint">왼쪽에서 시/도를 골라주세요</li>}
           {sido && (
             <li>
               <button type="button" className={`region-item ${!district ? 'active' : ''}`} onClick={() => setParams({ sido })}>
@@ -64,12 +64,12 @@ export default function RegionPage() {
       </div>
 
       <div className="region-results">
-      {!sido && <div className="empty"><span>📍</span><p>시·도를 고르면 그 지역 매장이 보여요</p></div>}
+      {!sido && <div className="empty"><span>📍</span><p>시/도를 고르면 그 지역 매장이 보여요</p></div>}
       {sido && (
         <section className="section">
           <div className="section-head">
             <h2 className="section-title">{sido}{district && ` ${district}`} <span className="muted">{stores ? stores.length : ''}</span></h2>
-            <span className="section-note">접수 중 · 대기 짧은 순</span>
+            <span className="section-note">접수 중 | 대기 짧은 순</span>
           </div>
           <StoreCards stores={stores} loading={loading} error={error} emptyText="이 지역에는 아직 등록된 매장이 없어요." />
         </section>

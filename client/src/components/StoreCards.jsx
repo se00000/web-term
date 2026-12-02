@@ -24,7 +24,7 @@ export default function StoreCards({ stores, loading, error, emptyText = '조건
             <Cover category={s.category} size="thumb" closed={!s.isAccepting} />
             <div className="store-row-body">
               <strong className="store-name">{s.name}</strong>
-              <p className="store-sub">{s.category} · {region(s)}</p>
+              <p className="store-sub">{s.category} | {region(s)}</p>
               <WaitLabel store={s} />
             </div>
           </Link>
@@ -43,7 +43,7 @@ export function StoreCarousel({ stores }) {
           <Link to={`/stores/${s.id}`} className="carousel-card">
             <Cover category={s.category} size="card" closed={!s.isAccepting} />
             <strong className="store-name">{s.name}</strong>
-            <p className="store-sub">{s.category} · {region(s)}</p>
+            <p className="store-sub">{s.category} | {region(s)}</p>
             <WaitLabel store={s} />
           </Link>
         </li>

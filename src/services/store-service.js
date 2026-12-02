@@ -49,7 +49,7 @@ export function createStoreService({ db, tx, now }) {
                          ORDER BY s.is_accepting DESC, waiting_count ASC, s.id`).all(...params).map(toStoreDto);
     },
 
-    /** 메뉴에 표시할 지역·음식 종류별 매장 수 (영업 중인 매장 기준, 0개인 항목도 포함) */
+    /** 메뉴에 표시할 지역, 음식 종류별 매장 수 (영업 중인 매장 기준, 0개인 항목도 포함) */
     facets() {
       const count = (sql, ...p) => new Map(db.prepare(sql).all(...p).map(r => [r.k, r.n]));
       const bySido = count(`SELECT sido AS k, COUNT(*) AS n FROM stores WHERE is_active = 1 GROUP BY sido`);
@@ -102,7 +102,7 @@ export function createStoreService({ db, tx, now }) {
 
     /**
      * 매장 "삭제"는 비활성화로 처리합니다.
-     * 지난 웨이팅·노쇼 기록이 매장을 참조하므로 행을 지우면 이력이 깨지기 때문입니다.
+     * 지난 웨이팅, 노쇼 기록이 매장을 참조하므로 행을 지우면 이력이 깨지기 때문입니다.
      * 진행 중인 웨이팅이 있으면 손님이 갈 곳을 잃으므로 거절합니다.
      */
     deactivate(actor, id) {

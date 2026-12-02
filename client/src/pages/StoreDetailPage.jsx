@@ -51,7 +51,7 @@ export default function StoreDetailPage() {
       <section className="detail-head">
         <p className="detail-breadcrumb">
           <Link to={`/category?category=${encodeURIComponent(store.category)}`}>{store.category}</Link>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true">|</span>
           <Link to={`/region?sido=${encodeURIComponent(store.sido)}${store.district ? `&district=${encodeURIComponent(store.district)}` : ''}`}>{regionText}</Link>
         </p>
         <h1 className="detail-name">{store.name}</h1>

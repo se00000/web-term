@@ -6,11 +6,11 @@ const THEMES = {
   일식: { icon: '🍣', from: '#d0ebff', to: '#4dabf7' },
   양식: { icon: '🍝', from: '#ffec99', to: '#fab005' },
   분식: { icon: '🍢', from: '#fcc2d7', to: '#f06595' },
-  '고기·구이': { icon: '🥩', from: '#ffc9c9', to: '#c92a2a' },
+  '고기/구이': { icon: '🥩', from: '#ffc9c9', to: '#c92a2a' },
   해산물: { icon: '🦐', from: '#c5f6fa', to: '#15aabf' },
   아시안: { icon: '🍜', from: '#d3f9d8', to: '#40c057' },
   패스트푸드: { icon: '🍔', from: '#fff3bf', to: '#f59f00' },
-  '카페·디저트': { icon: '🍰', from: '#f3d9fa', to: '#be4bdb' },
+  '카페/디저트': { icon: '🍰', from: '#f3d9fa', to: '#be4bdb' },
   술집: { icon: '🍺', from: '#e5dbff', to: '#7950f2' },
   기타: { icon: '🍽️', from: '#e9ecef', to: '#868e96' },
 };

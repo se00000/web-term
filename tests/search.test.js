@@ -22,12 +22,12 @@ const SAMPLE = [
   ['100%수제버거', '서울 마포구 5', '서울', '마포구', '패스트푸드'],
 ];
 
-test('지역으로 찾기: 시·도, 시·도+구·군으로 거를 수 있다', async t => {
+test('지역으로 찾기: 시/도, 시/도+구/군으로 거를 수 있다', async t => {
   const f = await fixture(t);
   addStores(f, SAMPLE);
   const jb = await f.request(`/api/stores?sido=${encodeURIComponent('전북')}`);
   assert.equal(jb.status, 200);
-  // 픽스처의 매장A·B(기본값 전북)도 포함
+  // 픽스처의 매장A, B(기본값 전북)도 포함
   assert.ok(jb.data.every(s => s.sido === '전북'));
   assert.equal(jb.data.length, 5);
 
@@ -45,7 +45,7 @@ test('음식 종류로 찾기: 종류만, 또는 지역과 함께 거를 수 있
   assert.deepEqual(seoulKorean.data.map(s => s.name), ['강남국밥']);
 });
 
-test('검색어는 이름·주소에서 찾고, %·_ 같은 특수문자는 글자 그대로 취급한다', async t => {
+test('검색어는 이름과 주소에서 찾고, %와 _ 같은 특수문자는 글자 그대로 취급한다', async t => {
   const f = await fixture(t);
   addStores(f, SAMPLE);
   const gukbap = await f.request(`/api/stores?q=${encodeURIComponent('국밥')}`);
@@ -56,14 +56,14 @@ test('검색어는 이름·주소에서 찾고, %·_ 같은 특수문자는 글�
   assert.deepEqual(wildcard.data.map(s => s.name), ['100%수제버거']); // 전체가 나오면 안 됨
 });
 
-test('목록에 없는 지역·음식 종류, 지원하지 않는 조건은 400', async t => {
+test('목록에 없는 지역, 음식 종류, 지원하지 않는 조건은 400', async t => {
   const f = await fixture(t);
   assert.equal((await f.request(`/api/stores?category=${encodeURIComponent('피자')}`)).status, 400);
   assert.equal((await f.request(`/api/stores?sido=${encodeURIComponent('도쿄')}`)).status, 400);
   assert.equal((await f.request('/api/stores?sort=name')).status, 400);
 });
 
-test('메뉴용 목록은 모든 지역·음식 종류를 매장 수와 함께 주고, 닫은 매장은 세지 않는다', async t => {
+test('메뉴용 목록은 모든 지역, 음식 종류를 매장 수와 함께 주고, 닫은 매장은 세지 않는다', async t => {
   const f = await fixture(t);
   addStores(f, SAMPLE);
   f.db.prepare(`UPDATE stores SET is_active = 0 WHERE name = '강남국밥'`).run();
@@ -77,7 +77,7 @@ test('메뉴용 목록은 모든 지역·음식 종류를 매장 수와 함께 �
   assert.deepEqual(c.districts['전북'].map(d => d.name), ['덕진구', '완산구']);
 });
 
-test('매장 등록 시 지역·음식 종류는 필수이며 목록에 있는 값만 허용된다', async t => {
+test('매장 등록 시 지역, 음식 종류는 필수이며 목록에 있는 값만 허용된다', async t => {
   const f = await fixture(t);
   const base = { name: '새집', address: '주소', sido: '전북', district: '덕진구', category: '한식', maxParty: 4 };
   const post = body => f.request('/api/owner/stores', { token: f.ownerA, method: 'POST', body });
@@ -96,7 +96,7 @@ test('매장 등록 시 지역·음식 종류는 필수이며 목록에 있는 �
   assert.equal(moved.data.category, '분식');
 });
 
-test('지역·음식 종류 컬럼이 없던 예전 DB도 열 때 자동으로 컬럼이 추가된다', t => {
+test('지역, 음식 종류 컬럼이 없던 예전 DB도 열 때 자동으로 컬럼이 추가된다', t => {
   const dir = mkdtempSync(join(tmpdir(), 'waiting-migrate-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, 'old.sqlite');
