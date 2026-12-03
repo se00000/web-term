@@ -6,7 +6,7 @@
 
 - 저장소: https://github.com/se00000/web-term
 - 보고서: [docs/report.pdf](docs/report.pdf) *(작성 예정)*
-- 배포 주소: *(JCloud 배포 후 기재)*
+- 배포 주소 (JCloud): **http://s.jedutools.io:43166**
 
 ## 사용 기술
 
@@ -115,6 +115,63 @@ npm run client:dev        # http://localhost:5173
 ```sh
 npm run db:reset -- --yes   # 서버를 끈 상태에서 DB 파일 삭제
 npm run db:seed             # 다시 시드
+```
+
+## 배포 (JCloud)
+
+- 주소: **http://s.jedutools.io:43166**
+- 서버: JCloud 인스턴스 (Ubuntu 24.04, micro: vCPU 2, RAM 2GB), Node.js 24
+- 서버는 인스턴스 안에서 3000번 포트로 실행되고, JCloud 포트포워딩(내부 3000 → 외부 43166)으로 외부에 공개됩니다.
+  포트 대응 표는 JCloud 포털의 인스턴스 상세 화면 "접속 주소"에서 확인할 수 있습니다.
+
+### 처음 설치
+
+```sh
+# Node.js 24, git
+curl -fsSL https://deb.nodesource.com/setup_24.x -o nodesource_setup.sh
+sudo -E bash nodesource_setup.sh
+sudo apt install -y nodejs git
+
+# 코드 받기, 빌드, 설정
+git clone https://github.com/se00000/web-term.git
+cd web-term
+npm ci
+npm run build
+cp .env.example .env        # PORT=3000, HOST=0.0.0.0, NODE_ENV=production, JWT_SECRET, SEED_PASSWORD 입력
+npm run db:seed
+```
+
+### 계속 실행 (systemd)
+
+`/etc/systemd/system/waiting.service`:
+
+```ini
+[Unit]
+Description=Waiting service (web-term)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/web-term
+ExecStart=/usr/bin/node --env-file=/home/ubuntu/web-term/.env src/server.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now waiting      # 지금 켜고, 재부팅해도 자동 시작
+systemctl status waiting --no-pager      # 상태 확인
+journalctl -u waiting -n 50 --no-pager   # 로그 확인
+```
+
+### 코드 업데이트
+
+```sh
+cd ~/web-term && git pull && npm ci && npm run build && sudo systemctl restart waiting
 ```
 
 ## 테스트
