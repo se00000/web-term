@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, formatTime, STATUS_LABEL } from '../api.js';
+import { api, formatTime, STATUS_LABEL, ACTIVE_STATUSES as ACTIVE, timeLeft } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { usePolling } from '../hooks.js';
+import { useNow, usePolling } from '../hooks.js';
 import { categoryIcon, coverStyle } from '../catalogIcons.js';
-
-const ACTIVE = ['WAITING', 'CALLED'];
 
 export default function MyWaitingPage() {
   const { user } = useAuth();
@@ -14,7 +12,28 @@ export default function MyWaitingPage() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
+  const now = useNow();
   const w = data?.waiting;
+
+  /** 출발 확인 요청에 응답: 'confirm'(지금 갈게요) / 'delay'(조금 늦어요) */
+  async function answer(action) {
+    if (action === 'delay' && !window.confirm('순서를 3팀 뒤로 미룰까요? 미루기는 한 번만 할 수 있어요.')) return;
+    setBusy(true);
+    setActionError('');
+    setNotice('');
+    try {
+      await api(`/waitings/${w.id}/${action}`, { method: 'POST', body: {} });
+      setNotice(action === 'confirm'
+        ? '매장에 알렸어요. 이제 매장에서 자리를 준비해요.'
+        : '순서를 뒤로 미뤘어요. 번호표 번호는 그대로예요.');
+      await reload();
+    } catch (err) {
+      setActionError(err.message);
+      await reload();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function cancel() {
     if (!window.confirm('웨이팅을 취소할까요? 취소하면 순번이 사라집니다.')) return;
@@ -67,14 +86,22 @@ export default function MyWaitingPage() {
               <>
                 <QueueDots ahead={w.aheadCount} />
                 <p className="ahead">
-                  {w.aheadCount === 0 ? <>다음 차례예요! <br />매장 근처에서 기다려주세요</> : <>내 앞에 <b>{w.aheadCount}팀</b> 남았어요</>}
+                  {w.aheadCount === 0 ? <>다음 차례예요! <br />곧 출발 확인 요청이 와요</> : <>내 앞에 <b>{w.aheadCount}팀</b> 남았어요</>}
                 </p>
+                {w.postponed && <p className="postponed-note">순서를 한 번 미뤘어요. 다음 요청에는 미룰 수 없어요.</p>}
               </>
             )}
-            {w.status === 'CALLED' && (
+            {w.status === 'ASKED' && (
+              <AnswerBox waiting={w} left={timeLeft(w.answerBy, now)} busy={busy} onAnswer={answer} />
+            )}
+            {w.status === 'COMING' && (
               <p className="ahead called">
-                <b>지금 매장으로 와주세요!</b><br />
-                <span>{formatTime(w.calledAt)} 호출 | 10분 안에 입장하지 않으면 노쇼 처리될 수 있어요</span>
+                <b>매장에서 자리를 준비하고 있어요!</b><br />
+                <span>
+                  {timeLeft(w.arriveBy, now)
+                    ? <>{formatTime(w.arriveBy)}까지 도착해주세요 (남은 시간 {timeLeft(w.arriveBy, now)})</>
+                    : '도착 시간이 지났어요. 서둘러 와주세요. 오지 않으면 노쇼로 처리될 수 있어요.'}
+                </span>
               </p>
             )}
             {w.status === 'SEATED' && <p className="ahead">입장 완료! 맛있게 드세요 😋</p>}
@@ -114,9 +141,10 @@ export default function MyWaitingPage() {
         <aside className="guide">
           <h2>이용 안내</h2>
           <ol>
-            <li><b>순서대로 호출돼요</b><span>매장에서 앞 순번부터 호출합니다. 이 화면은 5초마다 새로고침돼요.</span></li>
-            <li><b>호출되면 10분 안에 입장</b><span>시간 안에 오지 않으면 노쇼로 처리되고 다음 순번이 호출돼요.</span></li>
-            <li><b>노쇼가 쌓이면 이용 제한</b><span>최근 30일 노쇼 2회면 7일 동안 웨이팅을 등록할 수 없어요.</span></li>
+            <li><b>차례가 되면 출발 확인 요청</b><span>매장이 앞 순번부터 "지금 올 수 있나요?"를 물어요. 이 화면은 5초마다 새로고침돼요.</span></li>
+            <li><b>5분 안에 응답</b><span>"지금 갈게요"를 누르면 그때부터 매장이 자리를 준비해요. 응답이 없으면 순서가 뒤로 밀려요.</span></li>
+            <li><b>늦을 것 같으면 미루기</b><span>"조금 늦어요"로 3팀 뒤로 미룰 수 있어요. 미루기는 한 번만 돼요.</span></li>
+            <li><b>갈게요 후 10분 안에 도착</b><span>확인하고도 오지 않으면 노쇼예요. 최근 30일 노쇼 2회면 7일 동안 이용이 제한돼요.</span></li>
             <li><b>한 번에 한 곳만</b><span>다른 매장에 줄 서려면 지금 웨이팅을 먼저 취소해주세요.</span></li>
           </ol>
           <Link to={`/stores/${w.storeId}`} className="guide-link">매장 정보 보기</Link>
@@ -129,7 +157,7 @@ export default function MyWaitingPage() {
 
 /**
  * 인원 변경 (대기 중일 때만). 순번은 그대로 유지됩니다.
- * 저장 직전에 매장이 호출하면 서버가 409로 거절하고, 그 이유를 보여줍니다.
+ * 저장 직전에 매장이 출발 확인을 요청하면 서버가 409로 거절하고, 그 이유를 보여줍니다.
  */
 function PartySizeEditor({ waiting, onDone, onCancel }) {
   const max = waiting.storeMaxParty;
@@ -163,6 +191,31 @@ function PartySizeEditor({ waiting, onDone, onCancel }) {
         <button type="button" className="primary" onClick={save} disabled={busy}>{busy ? '저장 중…' : '저장'}</button>
       </div>
       {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * 출발 확인 요청에 대한 응답 상자.
+ * 미루기 버튼은 아직 미룬 적이 없고 뒤에 기다리는 팀이 있을 때만 보입니다. (최종 검사는 서버)
+ */
+function AnswerBox({ waiting, left, busy, onAnswer }) {
+  const canDelay = !waiting.postponed && waiting.behindCount > 0;
+  return (
+    <div className="answer-box">
+      <p className="answer-title">매장에서 출발 확인을 요청했어요</p>
+      {left
+        ? <p className="answer-sub">지금 올 수 있다면 <b>{left}</b> 안에 알려주세요. 확인한 손님 자리만 준비해요.</p>
+        : <p className="answer-sub expired">응답 시간이 지났어요. 매장에서 순서를 조정할 거예요.</p>}
+      <div className="answer-actions">
+        <button type="button" className="cta-button" onClick={() => onAnswer('confirm')} disabled={busy || !left}>지금 갈게요</button>
+        {canDelay && (
+          <button type="button" className="ghost-button" onClick={() => onAnswer('delay')} disabled={busy || !left}>조금 늦어요 (3팀 뒤로)</button>
+        )}
+      </div>
+      {!canDelay && (
+        <p className="answer-note">{waiting.postponed ? '이미 한 번 미뤄서 더 미룰 수 없어요.' : '뒤에 기다리는 팀이 없어 미룰 수 없어요.'}</p>
+      )}
     </div>
   );
 }

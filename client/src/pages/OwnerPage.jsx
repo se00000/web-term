@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { api, formatTime, STATUS_LABEL } from '../api.js';
+import { api, formatTime, STATUS_LABEL, ACTIVE_STATUSES, timeLeft } from '../api.js';
 import { useNow, usePolling } from '../hooks.js';
 
-const CALL_TIMEOUT_MIN = 10; // 서버 규칙과 같은 값 (화면 안내용, 최종 검사는 서버)
+// 버튼 활성화는 화면 안내용입니다. 시간 조건(5분, 10분)의 최종 검사는 서버가 합니다.
 
 export default function OwnerPage() {
   const { data: stores, error, reload: reloadStores } = usePolling(() => api('/owner/stores'), 0);
@@ -58,11 +58,19 @@ function StoreDashboard({ store, onStoreChanged }) {
     }
   }
 
-  const act = (w, action, label) => run(`${w.id}-${action}`,
+  const nextText = r => (r.nextAsked ? ` 다음 순번 ${r.nextAsked.ticketNo}번에게 출발 확인을 요청했습니다.` : '');
+  const act = (w, action) => run(`${w.id}-${action}`,
     () => api(`/owner/waitings/${w.id}/${action}`, { method: 'POST', body: {} }),
-    r => action === 'no-show'
-      ? `${w.ticketNo}번 노쇼 처리했습니다.${r.nextCalled ? ` 다음 순번 ${r.nextCalled.ticketNo}번을 자동 호출했습니다.` : ''}${r.penaltyUntil ? ' (해당 손님은 노쇼 누적으로 이용 제한)' : ''}`
-      : `${w.ticketNo}번 ${label} 처리했습니다.`);
+    r => {
+      if (action === 'ask') return `${w.ticketNo}번 손님에게 출발 확인을 요청했습니다. 손님이 "갈게요"를 누르면 준비하세요.`;
+      if (action === 'seat') return `${w.ticketNo}번 입장 처리했습니다.`;
+      if (action === 'no-response') {
+        return (r.cancelled
+          ? `${w.ticketNo}번: 두 번째 응답이 없어 취소했습니다. (노쇼 제재 없음)`
+          : `${w.ticketNo}번: 응답이 없어 3팀 뒤로 미뤘습니다.`) + nextText(r);
+      }
+      return `${w.ticketNo}번 노쇼 처리했습니다.${r.penaltyUntil ? ' (노쇼 누적으로 이용 제한)' : ''}` + nextText(r);
+    });
 
   const toggleAccepting = () => run('toggle',
     () => api(`/owner/stores/${store.id}`, { method: 'PATCH', body: { isAccepting: !store.isAccepting } }),
@@ -79,9 +87,10 @@ function StoreDashboard({ store, onStoreChanged }) {
     run('delete', () => api(`/owner/stores/${store.id}`, { method: 'DELETE' }), '매장을 닫았습니다.');
   };
 
-  const active = waitings?.filter(w => w.status === 'WAITING' || w.status === 'CALLED') ?? [];
-  const done = waitings?.filter(w => !(w.status === 'WAITING' || w.status === 'CALLED')) ?? [];
+  const active = waitings?.filter(w => ACTIVE_STATUSES.includes(w.status)) ?? [];
+  const done = waitings?.filter(w => !ACTIVE_STATUSES.includes(w.status)) ?? [];
   const firstWaitingId = active.find(w => w.status === 'WAITING')?.id;
+  const count = status => active.filter(w => w.status === status).length;
 
   return (
     <>
@@ -112,29 +121,42 @@ function StoreDashboard({ store, onStoreChanged }) {
         {active.length === 0 && <p className="muted">대기 중인 손님이 없습니다.</p>}
         <ul className="queue">
           {active.map(w => {
-            const elapsed = w.calledAt ? (now - new Date(w.calledAt).getTime()) / 60000 : 0;
-            const remain = Math.max(0, CALL_TIMEOUT_MIN - elapsed);
+            const answerLeft = timeLeft(w.answerBy, now);   // ASKED: 손님 응답 남은 시간
+            const arriveLeft = timeLeft(w.arriveBy, now);   // COMING: 도착 기준까지 남은 시간
             return (
               <li key={w.id} className={`queue-item status-${w.status.toLowerCase()}`}>
                 <div className="queue-no">{w.ticketNo}</div>
                 <div className="queue-info">
                   <strong>{w.customerName}</strong> | {w.partySize}명
+                  {w.status === 'COMING' && <span className="prep-badge">준비하세요</span>}
+                  {w.postponed && w.status === 'WAITING' && <span className="badge">미룸 1회</span>}
                   <p className="muted small">
-                    {STATUS_LABEL[w.status]} | 등록 {formatTime(w.createdAt)}
-                    {w.calledAt && <> | 호출 {formatTime(w.calledAt)} ({Math.floor(elapsed)}분 경과)</>}
+                    {w.status === 'WAITING' && <>대기 중 | 등록 {formatTime(w.createdAt)}</>}
+                    {w.status === 'ASKED' && (answerLeft
+                      ? <>손님 응답 기다리는 중 (남은 {answerLeft})</>
+                      : <>응답 없음 (5분 지남)</>)}
+                    {w.status === 'COMING' && (arriveLeft
+                      ? <>손님이 오는 중 | {formatTime(w.arriveBy)}까지 도착 (남은 {arriveLeft})</>
+                      : <>도착 기준 시간 지남</>)}
                   </p>
                 </div>
                 <div className="queue-actions">
                   {w.status === 'WAITING' && (
-                    <button className="primary" onClick={() => act(w, 'call', '호출')}
-                      disabled={pending === `${w.id}-call` || w.id !== firstWaitingId}
-                      title={w.id !== firstWaitingId ? '선착순: 앞 순번부터 호출할 수 있습니다' : ''}>호출</button>
+                    <button className="primary" onClick={() => act(w, 'ask')}
+                      disabled={pending === `${w.id}-ask` || w.id !== firstWaitingId}
+                      title={w.id !== firstWaitingId ? '선착순: 맨 앞 순번부터 요청할 수 있습니다' : ''}>출발 확인 요청</button>
                   )}
-                  {w.status === 'CALLED' && <>
-                    <button className="primary" onClick={() => act(w, 'seat', '입장')} disabled={pending === `${w.id}-seat`}>입장</button>
-                    <button className="danger" onClick={() => act(w, 'no-show', '노쇼')} disabled={pending === `${w.id}-no-show`}
-                      title={remain > 0 ? `호출 후 ${CALL_TIMEOUT_MIN}분이 지나야 노쇼 처리할 수 있습니다` : ''}>
-                      {remain > 0 ? `노쇼 (${Math.ceil(remain)}분 후)` : '노쇼'}
+                  {w.status === 'ASKED' && (
+                    <button onClick={() => act(w, 'no-response')} disabled={pending === `${w.id}-no-response`}
+                      title={answerLeft ? '확인 요청 후 5분이 지나야 처리할 수 있습니다' : ''}>
+                      {answerLeft ? `응답 없음 (${answerLeft} 후)` : '응답 없음 처리'}
+                    </button>
+                  )}
+                  {w.status === 'COMING' && <>
+                    <button className="primary" onClick={() => act(w, 'seat')} disabled={pending === `${w.id}-seat`}>입장</button>
+                    <button className="danger" onClick={() => act(w, 'no-show')} disabled={pending === `${w.id}-no-show`}
+                      title={arriveLeft ? '"갈게요" 후 10분이 지나야 노쇼 처리할 수 있습니다' : ''}>
+                      {arriveLeft ? `노쇼 (${arriveLeft} 후)` : '노쇼'}
                     </button>
                   </>}
                 </div>
@@ -148,8 +170,9 @@ function StoreDashboard({ store, onStoreChanged }) {
         <div className="card">
           <h2>오늘 현황</h2>
           <dl className="owner-stats">
-            <div><dt>대기</dt><dd>{active.filter(w => w.status === 'WAITING').length}</dd></div>
-            <div><dt>호출 중</dt><dd>{active.filter(w => w.status === 'CALLED').length}</dd></div>
+            <div><dt>대기</dt><dd>{count('WAITING')}</dd></div>
+            <div><dt>응답 대기</dt><dd>{count('ASKED')}</dd></div>
+            <div><dt>오는 중</dt><dd>{count('COMING')}</dd></div>
             <div><dt>입장</dt><dd>{done.filter(w => w.status === 'SEATED').length}</dd></div>
             <div><dt>노쇼</dt><dd>{done.filter(w => w.status === 'NO_SHOW').length}</dd></div>
           </dl>

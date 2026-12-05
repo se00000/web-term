@@ -4,7 +4,7 @@ import { fixture } from './helpers.js';
 
 // ───────── 정상 흐름 ─────────
 
-test('정상 흐름: 등록 → 호출 → 입장, 이력이 순서대로 남는다', async t => {
+test('정상 흐름: 등록 → 출발 확인 요청 → 지금 갈게요 → 입장, 이력이 순서대로 남는다', async t => {
   const f = await fixture(t);
   const c = await f.customer('kim');
   const reg = await f.register(c.token);
@@ -12,11 +12,14 @@ test('정상 흐름: 등록 → 호출 → 입장, 이력이 순서대로 남는
   assert.equal(reg.data.ticketNo, 1);
   assert.equal(reg.data.status, 'WAITING');
 
-  assert.equal((await f.owner(f.ownerA, reg.data.id, 'call')).data.status, 'CALLED');
+  const asked = await f.owner(f.ownerA, reg.data.id, 'ask');
+  assert.equal(asked.data.status, 'ASKED');
+  assert.ok(asked.data.answerBy, '응답 마감 시각이 함께 온다');
+  assert.equal((await f.answer(c.token, reg.data.id, 'confirm')).data.status, 'COMING');
   assert.equal((await f.owner(f.ownerA, reg.data.id, 'seat')).data.status, 'SEATED');
 
   const hist = await f.request(`/api/waitings/${reg.data.id}/history`, { token: c.token });
-  assert.deepEqual(hist.data.map(h => h.action), ['REGISTER', 'CALL', 'SEAT']);
+  assert.deepEqual(hist.data.map(h => h.action), ['REGISTER', 'ASK', 'CONFIRM', 'SEAT']);
   // 새로고침에 해당: 다시 조회해도 저장된 상태가 보인다
   assert.equal((await f.request('/api/me/waiting', { token: c.token })).data.waiting.status, 'SEATED');
 });
@@ -79,8 +82,8 @@ test('DB 최종 방어선: 서버 검사를 우회해 활성 웨이팅을 두 �
   const c = await f.customer('raw');
   await f.register(c.token);
   assert.throws(() => f.db.prepare(
-    `INSERT INTO waitings (store_id, user_id, service_date, ticket_no, party_size, status, created_at)
-     VALUES (2, ?, '2026-12-01', 1, 2, 'WAITING', 'x')`).run(c.id), /UNIQUE/);
+    `INSERT INTO waitings (store_id, user_id, service_date, ticket_no, queue_pos, party_size, status, created_at)
+     VALUES (2, ?, '2026-12-01', 1, 1, 2, 'WAITING', 'x')`).run(c.id), /UNIQUE/);
 });
 
 // ───────── 입력 / 상태 오류 ─────────
@@ -103,32 +106,35 @@ test('접수 마감한 매장에는 등록할 수 없다', async t => {
   assert.equal(r.data.code, 'NOT_ACCEPTING');
 });
 
-test('종료된(입장 완료) 웨이팅은 취소도 호출도 할 수 없다', async t => {
+test('종료된(입장 완료) 웨이팅은 취소도 출발 확인 요청도 할 수 없다', async t => {
   const f = await fixture(t);
   const c = await f.customer('done');
   const w = (await f.register(c.token)).data;
-  await f.owner(f.ownerA, w.id, 'call');
+  await f.bringIn(f.ownerA, c.token, w.id);
   await f.owner(f.ownerA, w.id, 'seat');
   assert.equal((await f.cancel(c.token, w.id)).status, 409);
-  assert.equal((await f.owner(f.ownerA, w.id, 'call')).status, 409);
+  assert.equal((await f.owner(f.ownerA, w.id, 'ask')).status, 409);
   assert.equal(f.row(w.id).status, 'SEATED');
 });
 
-test('호출되지 않은 웨이팅은 입장도 노쇼 처리도 할 수 없다', async t => {
+test('"지금 갈게요" 전에는 입장도 노쇼 처리도 할 수 없다 (매장은 확인된 손님만 준비)', async t => {
   const f = await fixture(t);
-  const c = await f.customer('notcalled');
+  const c = await f.customer('notcoming');
   const w = (await f.register(c.token)).data;
-  assert.equal((await f.owner(f.ownerA, w.id, 'seat')).status, 409);
-  assert.equal((await f.owner(f.ownerA, w.id, 'no-show')).status, 409);
-  assert.equal(f.row(w.id).status, 'WAITING');
+  assert.equal((await f.owner(f.ownerA, w.id, 'seat')).status, 409);      // WAITING
+  await f.owner(f.ownerA, w.id, 'ask');
+  f.clock.advance(30);
+  assert.equal((await f.owner(f.ownerA, w.id, 'seat')).status, 409);      // ASKED
+  assert.equal((await f.owner(f.ownerA, w.id, 'no-show')).status, 409);   // ASKED: 노쇼 대상 아님
+  assert.equal(f.row(w.id).status, 'ASKED');
 });
 
-test('선착순 호출: 맨 앞이 아닌 손님을 먼저 호출하면 거절된다', async t => {
+test('선착순: 맨 앞이 아닌 손님에게 먼저 출발 확인을 요청하면 거절된다', async t => {
   const f = await fixture(t);
   const [a, b] = [await f.customer('first'), await f.customer('second')];
   await f.register(a.token);
   const wb = (await f.register(b.token)).data;
-  const r = await f.owner(f.ownerA, wb.id, 'call');
+  const r = await f.owner(f.ownerA, wb.id, 'ask');
   assert.equal(r.status, 409);
   assert.equal(r.data.code, 'NOT_FIRST_IN_LINE');
   assert.equal(f.row(wb.id).status, 'WAITING');
@@ -145,12 +151,18 @@ test('권한: 다른 손님의 웨이팅은 취소할 수 없다', async t => {
   assert.equal(f.row(w.id).status, 'WAITING');
 });
 
-test('권한: 손님은 호출할 수 없고, 다른 사장님도 호출할 수 없다', async t => {
+test('권한: 손님이나 다른 매장 사장님은 출발 확인을 요청할 수 없고, 다른 손님은 대신 응답할 수 없다', async t => {
   const f = await fixture(t);
-  const c = await f.customer('guest');
+  const [c, other] = [await f.customer('guest'), await f.customer('stranger')];
   const w = (await f.register(c.token, 1)).data;
-  assert.equal((await f.owner(c.token, w.id, 'call')).status, 403);
-  assert.equal((await f.owner(f.ownerB, w.id, 'call')).status, 403);
+  assert.equal((await f.owner(c.token, w.id, 'ask')).status, 403);
+  assert.equal((await f.owner(f.ownerB, w.id, 'ask')).status, 403);
+  await f.owner(f.ownerA, w.id, 'ask');
+  assert.equal((await f.answer(other.token, w.id, 'confirm')).status, 403);
+  assert.equal((await f.answer(other.token, w.id, 'delay')).status, 403);
+  assert.equal(f.row(w.id).status, 'ASKED');
+  await f.cancel(c.token, w.id);
+  w.id = (await f.register(c.token, 1)).data.id;
   assert.equal((await f.request('/api/owner/stores/1/waitings', { token: f.ownerB })).status, 403);
   assert.equal(f.row(w.id).status, 'WAITING');
 });
@@ -162,24 +174,24 @@ test('권한: 사장님 계정은 손님용 웨이팅 등록을 할 수 없다',
 
 // ───────── 노쇼 / 트랜잭션 ─────────
 
-test('노쇼: 호출 후 10분이 안 됐으면 거절, 지나면 처리되고 다음 순번이 자동 호출된다', async t => {
+test('노쇼: "갈게요" 후 10분이 안 됐으면 거절, 지나면 처리되고 다음 순번에 자동 출발 확인 요청', async t => {
   const f = await fixture(t);
   const [a, b] = [await f.customer('ns-a'), await f.customer('ns-b')];
   const wa = (await f.register(a.token)).data;
   const wb = (await f.register(b.token)).data;
-  await f.owner(f.ownerA, wa.id, 'call');
+  await f.bringIn(f.ownerA, a.token, wa.id);
 
   f.clock.advance(9);
   const early = await f.owner(f.ownerA, wa.id, 'no-show');
   assert.equal(early.status, 409);
-  assert.equal(early.data.code, 'CALL_NOT_EXPIRED');
+  assert.equal(early.data.code, 'ARRIVAL_NOT_EXPIRED');
 
   f.clock.advance(1);
   const r = await f.owner(f.ownerA, wa.id, 'no-show');
   assert.equal(r.status, 200);
   assert.equal(r.data.waiting.status, 'NO_SHOW');
-  assert.equal(r.data.nextCalled.id, wb.id);
-  assert.equal(f.row(wb.id).status, 'CALLED');
+  assert.equal(r.data.nextAsked.id, wb.id);
+  assert.equal(f.row(wb.id).status, 'ASKED');
 });
 
 test('노쇼 2회 누적 시 7일간 등록 제한, 7일 후 다시 가능', async t => {
@@ -187,7 +199,7 @@ test('노쇼 2회 누적 시 7일간 등록 제한, 7일 후 다시 가능', asy
   const c = await f.customer('noshow');
   for (let i = 0; i < 2; i++) {
     const w = (await f.register(c.token)).data;
-    await f.owner(f.ownerA, w.id, 'call');
+    await f.bringIn(f.ownerA, c.token, w.id);
     f.clock.advance(10);
     await f.owner(f.ownerA, w.id, 'no-show');
   }
@@ -199,26 +211,26 @@ test('노쇼 2회 누적 시 7일간 등록 제한, 7일 후 다시 가능', asy
   assert.equal((await f.register(c.token)).status, 201);
 });
 
-test('트랜잭션: 노쇼 처리 중 다음 순번 호출이 실패하면 노쇼 처리까지 모두 되돌린다', async t => {
+test('트랜잭션: 노쇼 처리 중 다음 순번 확인 요청이 실패하면 노쇼 처리까지 모두 되돌린다', async t => {
   const f = await fixture(t);
   const [a, b] = [await f.customer('tx-a'), await f.customer('tx-b')];
   const wa = (await f.register(a.token)).data;
   const wb = (await f.register(b.token)).data;
-  await f.owner(f.ownerA, wa.id, 'call');
+  await f.bringIn(f.ownerA, a.token, wa.id);
   f.clock.advance(10);
 
-  // 자동 호출 이력 저장 단계에서 강제로 실패하게 만든다
-  f.db.exec(`CREATE TRIGGER fail_auto_call BEFORE INSERT ON waiting_logs WHEN NEW.action = 'AUTO_CALL'
+  // 다음 순번 자동 확인 요청의 이력 저장 단계에서 강제로 실패하게 만든다
+  f.db.exec(`CREATE TRIGGER fail_auto_ask BEFORE INSERT ON waiting_logs WHEN NEW.action = 'AUTO_ASK'
              BEGIN SELECT RAISE(ABORT, 'forced failure'); END;`);
   const logsBefore = f.count('SELECT COUNT(*) AS n FROM waiting_logs');
 
   const r = await f.owner(f.ownerA, wa.id, 'no-show');
   assert.equal(r.status, 500);
-  assert.equal(f.row(wa.id).status, 'CALLED');   // 노쇼로 바뀌지 않음
+  assert.equal(f.row(wa.id).status, 'COMING');   // 노쇼로 바뀌지 않음
   assert.equal(f.row(wb.id).status, 'WAITING');  // 다음 순번도 그대로
   assert.equal(f.count('SELECT COUNT(*) AS n FROM waiting_logs'), logsBefore);
 
-  f.db.exec('DROP TRIGGER fail_auto_call');
+  f.db.exec('DROP TRIGGER fail_auto_ask');
   assert.equal((await f.owner(f.ownerA, wa.id, 'no-show')).status, 200); // 원인 제거 후 재시도 성공
 });
 
@@ -227,11 +239,11 @@ test('영업 종료: 접수가 닫히고 남은 웨이팅이 한 번에 종료�
   const [a, b] = [await f.customer('close-a'), await f.customer('close-b')];
   const wa = (await f.register(a.token)).data;
   await f.register(b.token);
-  await f.owner(f.ownerA, wa.id, 'call');
+  await f.owner(f.ownerA, wa.id, 'ask');
 
   const r = await f.request('/api/owner/stores/1/close-day', { token: f.ownerA, method: 'POST', body: {} });
   assert.equal(r.data.closedCount, 2);
-  assert.equal(f.count(`SELECT COUNT(*) AS n FROM waitings WHERE status IN ('WAITING','CALLED')`), 0);
+  assert.equal(f.count(`SELECT COUNT(*) AS n FROM waitings WHERE status IN ('WAITING','ASKED','COMING')`), 0);
   assert.equal((await f.register(a.token)).data.code, 'NOT_ACCEPTING');
 });
 

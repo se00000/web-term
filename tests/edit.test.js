@@ -43,16 +43,18 @@ test('인원 변경: 다른 손님이나 사장님은 바꿀 수 없다 (403, �
   assert.equal(f.row(w.id).party_size, 2);
 });
 
-test('인원 변경: 호출된 뒤나 종료된 뒤에는 바꿀 수 없다 (409)', async t => {
+test('인원 변경: 출발 확인 요청을 받은 뒤나 종료된 뒤에는 바꿀 수 없다 (409)', async t => {
   const f = await fixture(t);
   const c = await f.customer('ed-called');
   const w = (await f.register(c.token, 1, 2)).data;
 
-  await f.owner(f.ownerA, w.id, 'call');
-  const called = await change(f, c.token, w.id, 3);
-  assert.equal(called.status, 409);
-  assert.match(called.data.message, /호출/);
+  await f.owner(f.ownerA, w.id, 'ask');
+  const asked = await change(f, c.token, w.id, 3);
+  assert.equal(asked.status, 409);
+  assert.match(asked.data.message, /출발 확인/);
 
+  await f.answer(c.token, w.id, 'confirm');
+  assert.equal((await change(f, c.token, w.id, 3)).status, 409);   // COMING
   await f.owner(f.ownerA, w.id, 'seat');
   assert.equal((await change(f, c.token, w.id, 3)).status, 409);
   assert.equal(f.row(w.id).party_size, 2);

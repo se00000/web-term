@@ -65,6 +65,13 @@ export async function fixture(t, { start = '2026-12-01T03:00:00Z' } = {}) {
     owner: (token, waitingId, action) =>
       request(`/api/owner/waitings/${waitingId}/${action}`, { token, method: 'POST', body: {} }),
     cancel: (token, waitingId) => request(`/api/waitings/${waitingId}/cancel`, { token, method: 'POST', body: {} }),
+    /** 손님 응답: 'confirm'(지금 갈게요) 또는 'delay'(조금 늦어요) */
+    answer: (token, waitingId, action) => request(`/api/waitings/${waitingId}/${action}`, { token, method: 'POST', body: {} }),
+    /** 사장님 출발 확인 요청 → 손님 "지금 갈게요"까지 (COMING 상태로 만들기) */
+    bringIn: async (ownerToken, customerToken, waitingId) => {
+      await request(`/api/owner/waitings/${waitingId}/ask`, { token: ownerToken, method: 'POST', body: {} });
+      return request(`/api/waitings/${waitingId}/confirm`, { token: customerToken, method: 'POST', body: {} });
+    },
     row: id => db.prepare('SELECT * FROM waitings WHERE id = ?').get(id),
     count: (sql, ...params) => db.prepare(sql).get(...params).n,
   };

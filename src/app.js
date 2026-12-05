@@ -110,10 +110,13 @@ export function createApp({ db, secret, now = () => new Date() }) {
     const b = body(req, ['partySize']);
     res.json(waitings.changePartySize(req.user, id(req.params.id), int(b.partySize, '인원', 1, 20)));
   });
-  app.post('/api/waitings/:id/cancel', auth.required, (req, res) => {
-    body(req, []);
-    res.json(waitings.cancel(req.user, id(req.params.id)));
-  });
+  // 손님: 취소 / 출발 확인 요청에 "지금 갈게요"(confirm) / "조금 늦어요"(delay)
+  for (const action of ['cancel', 'confirm', 'delay']) {
+    app.post(`/api/waitings/:id/${action}`, auth.required, (req, res) => {
+      body(req, []);
+      res.json(waitings[action](req.user, id(req.params.id)));
+    });
+  }
   app.get('/api/waitings/:id/history', auth.required, (req, res) => res.json(waitings.history(req.user, id(req.params.id))));
 
   // ---- 매장 관리 (사장님) ----
@@ -153,16 +156,14 @@ export function createApp({ db, secret, now = () => new Date() }) {
   app.get('/api/owner/stores/:id/waitings', ...ownerOnly, (req, res) => res.json(waitings.listForStore(req.user, id(req.params.id))));
 
   // ---- 웨이팅 처리 (사장님) ----
-  for (const action of ['call', 'seat']) {
-    app.post(`/api/owner/waitings/:id/${action}`, ...ownerOnly, (req, res) => {
+  // 사장님: 출발 확인 요청(ask) / 응답 없음 처리(no-response) / 입장(seat) / 노쇼(no-show)
+  const ownerActions = { ask: 'ask', 'no-response': 'noResponse', seat: 'seat', 'no-show': 'noShow' };
+  for (const [path, fn] of Object.entries(ownerActions)) {
+    app.post(`/api/owner/waitings/:id/${path}`, ...ownerOnly, (req, res) => {
       body(req, []);
-      res.json(waitings[action](req.user, id(req.params.id)));
+      res.json(waitings[fn](req.user, id(req.params.id)));
     });
   }
-  app.post('/api/owner/waitings/:id/no-show', ...ownerOnly, (req, res) => {
-    body(req, []);
-    res.json(waitings.noShow(req.user, id(req.params.id)));
-  });
 
   app.use('/api', (_req, _res, next) => next(notFound('API')));
 

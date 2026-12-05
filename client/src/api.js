@@ -41,11 +41,22 @@ export async function api(path, { method = 'GET', body } = {}) {
 
 export const STATUS_LABEL = {
   WAITING: '대기 중',
-  CALLED: '입장 호출',
+  ASKED: '출발 확인 요청',
+  COMING: '오는 중',
   SEATED: '입장 완료',
   CANCELLED: '취소됨',
   NO_SHOW: '노쇼',
 };
+
+export const ACTIVE_STATUSES = ['WAITING', 'ASKED', 'COMING'];
+
+/** 마감 시각까지 남은 시간 "m:ss" (지났으면 null) */
+export function timeLeft(deadlineIso, nowMs) {
+  if (!deadlineIso) return null;
+  const sec = Math.floor((new Date(deadlineIso).getTime() - nowMs) / 1000);
+  if (sec <= 0) return null;
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
 
 export const formatTime = isoString =>
   isoString ? new Date(isoString).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '-';

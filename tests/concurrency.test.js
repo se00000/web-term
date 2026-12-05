@@ -113,7 +113,7 @@ test('동시성(프로세스 4개): 같은 손님이 서로 다른 서버로 등
   }
 });
 
-test('동시성(프로세스 4개): 사장님 호출과 손님 인원 변경이 겹쳐도 둘 다 반영된 이상한 상태가 생기지 않는다', { timeout: 120000 }, async t => {
+test('동시성(프로세스 4개): 사장님 출발 확인 요청과 손님 인원 변경이 겹쳐도 둘 다 반영된 이상한 상태가 생기지 않는다', { timeout: 120000 }, async t => {
   const s = await setup(t);
   const customer = s.customerTokens[0];
   const outcomes = { changeFirst: 0, callFirst: 0 };
@@ -123,39 +123,70 @@ test('동시성(프로세스 4개): 사장님 호출과 손님 인원 변경이 
     const w = (await s.req(s.on(0), '/api/stores/1/waitings', { token: customer, body: { partySize: 2 } })).data;
 
     const [call, change] = await Promise.all([
-      s.req(s.on(round), `/api/owner/waitings/${w.id}/call`, { token: s.ownerToken, body: {} }),
+      s.req(s.on(round), `/api/owner/waitings/${w.id}/ask`, { token: s.ownerToken, body: {} }),
       s.req(s.on(round + 1), `/api/waitings/${w.id}`, { token: customer, method: 'PATCH', body: { partySize: 5 } }),
     ]);
     const row = s.db.prepare('SELECT status, party_size FROM waitings WHERE id = ?').get(w.id);
 
-    assert.equal(call.status, 200, '호출은 항상 성공해야 함');
-    assert.equal(row.status, 'CALLED');
+    assert.equal(call.status, 200, '출발 확인 요청은 항상 성공해야 함');
+    assert.equal(row.status, 'ASKED');
     if (change.status === 200) {
-      // 인원 변경이 먼저 끝난 경우: 5명으로 바뀐 뒤 호출됨
+      // 인원 변경이 먼저 끝난 경우: 5명으로 바뀐 뒤 확인 요청됨
       outcomes.changeFirst++;
       assert.equal(row.party_size, 5);
       assert.equal(s.count('SELECT COUNT(*) AS n FROM waiting_edits'), 1);
     } else {
-      // 호출이 먼저 끝난 경우: 변경은 거절되고 인원, 이력 모두 그대로
+      // 확인 요청이 먼저 끝난 경우: 변경은 거절되고 인원, 이력 모두 그대로
       outcomes.callFirst++;
       assert.equal(change.status, 409, JSON.stringify(change));
       assert.equal(row.party_size, 2);
       assert.equal(s.count('SELECT COUNT(*) AS n FROM waiting_edits'), 0);
     }
   }
-  t.diagnostic(`인원 변경 먼저 ${outcomes.changeFirst}회 / 호출 먼저 ${outcomes.callFirst}회`);
+  t.diagnostic(`인원 변경 먼저 ${outcomes.changeFirst}회 / 확인 요청 먼저 ${outcomes.callFirst}회`);
 });
 
-test('동시성(프로세스 4개): 같은 손님을 서버 4곳에서 동시에 호출해도 한 번만 호출된다', { timeout: 120000 }, async t => {
+test('동시성(프로세스 4개): 같은 손님에게 서버 4곳에서 동시에 출발 확인을 요청해도 한 번만 요청된다', { timeout: 120000 }, async t => {
   const s = await setup(t);
 
   for (let round = 0; round < ROUNDS * 2; round++) {
     s.reset();
     const w = (await s.req(s.on(0), '/api/stores/1/waitings', { token: s.customerTokens[0], body: { partySize: 2 } })).data;
     const results = await Promise.all(Array.from({ length: 4 }, (_, i) =>
-      s.req(s.on(i), `/api/owner/waitings/${w.id}/call`, { token: s.ownerToken, body: {} })));
+      s.req(s.on(i), `/api/owner/waitings/${w.id}/ask`, { token: s.ownerToken, body: {} })));
 
     assert.deepEqual(results.map(r => r.status).sort(), [200, 409, 409, 409], JSON.stringify(results.map(r => r.status)));
-    assert.equal(s.count(`SELECT COUNT(*) AS n FROM waiting_logs WHERE action = 'CALL'`), 1); // 호출 이력도 1건
+    assert.equal(s.count(`SELECT COUNT(*) AS n FROM waiting_logs WHERE action = 'ASK'`), 1); // 요청 이력도 1건
   }
+});
+
+test('동시성(프로세스 4개): 손님이 "갈게요"와 "늦어요"를 서로 다른 서버로 동시에 눌러도 하나만 반영된다', { timeout: 120000 }, async t => {
+  const s = await setup(t);
+  const [first, second] = s.customerTokens;
+  const outcomes = { confirm: 0, delay: 0 };
+
+  for (let round = 0; round < ROUNDS * 4; round++) {
+    s.reset();
+    const w = (await s.req(s.on(0), '/api/stores/1/waitings', { token: first, body: { partySize: 2 } })).data;
+    await s.req(s.on(1), '/api/stores/1/waitings', { token: second, body: { partySize: 2 } }); // 뒤에 1팀 (미루기 가능)
+    await s.req(s.on(2), `/api/owner/waitings/${w.id}/ask`, { token: s.ownerToken, body: {} });
+
+    const [confirm, delay] = await Promise.all([
+      s.req(s.on(round), `/api/waitings/${w.id}/confirm`, { token: first, body: {} }),
+      s.req(s.on(round + 1), `/api/waitings/${w.id}/delay`, { token: first, body: {} }),
+    ]);
+    const row = s.db.prepare('SELECT status, postponed FROM waitings WHERE id = ?').get(w.id);
+
+    assert.deepEqual([confirm.status, delay.status].sort(), [200, 409], JSON.stringify([confirm.data, delay.data]));
+    if (confirm.status === 200) {
+      outcomes.confirm++;
+      assert.equal(row.status, 'COMING');
+      assert.equal(row.postponed, 0);
+    } else {
+      outcomes.delay++;
+      assert.equal(row.status, 'WAITING');
+      assert.equal(row.postponed, 1);
+    }
+  }
+  t.diagnostic(`갈게요 먼저 ${outcomes.confirm}회 / 늦어요 먼저 ${outcomes.delay}회`);
 });
