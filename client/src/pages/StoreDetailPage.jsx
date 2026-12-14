@@ -115,7 +115,7 @@ export default function StoreDetailPage() {
           <div><dt>지역</dt><dd>{regionText}</dd></div>
           <div><dt>음식 종류</dt><dd>{store.category}</dd></div>
           <div><dt>최대 인원</dt><dd>{store.maxParty}명까지 웨이팅 가능</dd></div>
-          <div><dt>호출 안내</dt><dd>호출 후 10분 안에 입장하지 않으면 노쇼로 처리될 수 있어요.</dd></div>
+          <div><dt>방문 안내</dt><dd>차례가 되면 5분 안에 응답해주세요. "지금 갈게요"를 누르고 10분 안에 오지 않으면 노쇼로 처리될 수 있어요.</dd></div>
         </dl>
       </section>
     </div>

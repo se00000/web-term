@@ -18,7 +18,7 @@ export const ACCOUNT = {
     signupPath: '/owner/signup',
     homePath: '/owner',
     loginTitle: '사장님 로그인',
-    loginLead: '매장 웨이팅을 접수하고 손님을 호출하세요.',
+    loginLead: '매장 웨이팅을 접수하고, 오는 손님만 준비하세요.',
     signupTitle: '사장님 회원가입',
     signupLead: '가입 후 매장을 등록하면 바로 원격 웨이팅을 받을 수 있어요.',
   },

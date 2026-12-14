@@ -631,6 +631,7 @@ select {
   .cta-bar { position: static; box-shadow: none; padding: 1.25rem 0 0; background: none; }
   .cta-inner { max-width: none; }
   .cta-row { flex-direction: column; }
+  .cta-row .cta-button { flex: 0 0 auto; }
   .stepper { justify-content: space-between; }
   .cta-error { text-align: left; }
 
