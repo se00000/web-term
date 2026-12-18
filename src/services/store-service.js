@@ -108,7 +108,7 @@ export function createStoreService({ db, tx, now }) {
     deactivate(actor, id) {
       return tx(() => {
         ownStore(actor, id);
-        const active = db.prepare(`SELECT COUNT(*) AS n FROM waitings WHERE store_id = ? AND status IN ('WAITING','CALLED')`).get(id).n;
+        const active = db.prepare(`SELECT COUNT(*) AS n FROM waitings WHERE store_id = ? AND status IN ('WAITING','ASKED','COMING')`).get(id).n;
         if (active > 0) throw new AppError(409, 'HAS_ACTIVE_WAITINGS', '진행 중인 웨이팅이 있어 매장을 닫을 수 없습니다. 먼저 영업 종료를 해주세요.');
         db.prepare('UPDATE stores SET is_active = 0, is_accepting = 0 WHERE id = ?').run(id);
         return { id, isActive: false };

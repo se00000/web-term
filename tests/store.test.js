@@ -47,3 +47,20 @@ test('매장 삭제는 비활성화로 처리되고, 진행 중 웨이팅이 있
   assert.equal(f.count('SELECT COUNT(*) AS n FROM stores WHERE id = 1'), 1);
   assert.equal((await f.request('/api/stores')).data.some(s => s.id === 1), false);
 });
+
+test('출발 확인 요청(ASKED)이나 오는 중(COMING) 손님만 남아 있어도 매장 닫기는 거절된다', async t => {
+  const f = await fixture(t);
+  const c = await f.customer('onway');
+  const w = (await f.register(c.token, 1)).data;
+
+  await f.owner(f.ownerA, w.id, 'ask');
+  const askedBlocked = await f.request('/api/owner/stores/1', { token: f.ownerA, method: 'DELETE' });
+  assert.equal(askedBlocked.status, 409);
+  assert.equal(askedBlocked.data.code, 'HAS_ACTIVE_WAITINGS');
+
+  await f.answer(c.token, w.id, 'confirm');
+  assert.equal(f.row(w.id).status, 'COMING');
+  const comingBlocked = await f.request('/api/owner/stores/1', { token: f.ownerA, method: 'DELETE' });
+  assert.equal(comingBlocked.status, 409);
+  assert.equal(f.count('SELECT COUNT(*) AS n FROM stores WHERE id = 1 AND is_active = 1'), 1);
+});
